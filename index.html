@@ -22,7 +22,7 @@ a.dl{display:block;background:#fff;color:#000;text-align:center;padding:14px;bor
 <body>
 <h1>Fazli AI Clipping Tool</h1>
 <p>1. Gallery se video chuno, 5 hisay khud ban jayen gay. 2. Har hissa alag Save karo, ya sari aik sath download karo.</p>
-<input type="file" id="file" accept="video/*" style="display:none">
+<input type="file" id="file" accept="image/*,video/*" style="display:none">
 <button class="gallery" onclick="document.getElementById('file').click()">Gallery Se Video Chuno</button>
 <div id="fileName"></div>
 <video id="vid" controls playsinline preload="auto"></video>
@@ -38,6 +38,10 @@ let vid=document.getElementById('vid'),file=null,clips=[],busy=false,done=[0,0,0
 const DUR=30;
 document.getElementById('file').onchange=function(e){
 file=e.target.files[0];if(!file)return;
+if(file.type.indexOf('video')!==0){
+alert('Ye photo hai dost, video chuno jis pr time likha ho');
+file=null;return;
+}
 document.getElementById('fileName').innerHTML='<p><b>Video: '+file.name+'</b></p>';
 vid.src=URL.createObjectURL(file);vid.load();
 setStatus('Video load ho rahi hai...');
