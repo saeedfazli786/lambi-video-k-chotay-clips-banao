@@ -3,46 +3,47 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fazli AI Clipping Tool</title>
+<title>Fazli AI Clipping Tool - Long Video Se Shorts & Reels Banao Free</title>
+<meta name="description" content="Fazli AI Clipping Tool se lambi video ke khaas hissay dhondo aur Shorts, Reels, TikTok clip banao. No login, no watermark, bilkul free.">
 <style>
 body{font-family:Arial;background:#0b120c;color:#fff;margin:0;padding:16px}
 h1{color:#ffd400;font-size:24px}
 button{background:#22c55e;color:#000;border:0;padding:16px;width:100%;font-size:18px;font-weight:bold;border-radius:12px;margin:8px 0}
+button:disabled{background:#555;color:#ccc}
+.save{background:#ffd400}
+.all{background:#ff7a00;color:#fff;font-size:20px;padding:20px}
 .card{background:#162016;border:2px solid #334;border-radius:14px;padding:14px;margin:10px 0}
-.card:active{border-color:#22c55e}
-video{width:100%;max-height:60vh;background:#000;border-radius:12px}
-input{width:100%;padding:14px;font-size:17px;border-radius:10px;border:0;margin:8px 0}
+video{width:100%;max-height:55vh;background:#000;border-radius:12px}
+input{width:100%;padding:14px;font-size:17px;border-radius:10px;border:0;margin:8px 0;box-sizing:border-box}
 .score{color:#ffd400;font-size:28px;font-weight:bold;float:right}
+a.dl{display:block;background:#fff;color:#000;text-align:center;padding:14px;border-radius:12px;font-weight:bold;text-decoration:none;margin:8px 0}
 </style>
 </head>
 <body>
 <h1>✂️ Fazli AI Clipping Tool</h1>
-<p>1. Video chuno &nbsp; 2. Khaas hissay dhondo &nbsp; 3. Hissa dabao &nbsp; 4. Clip download karo</p>
+<p>1. Video chuno &nbsp; 2. Khaas hissay dhondo &nbsp; 3. Har clip Save karo, ya sari aik sath download karo</p>
 
 <input type="file" id="file" accept="video/*">
 <video id="vid" controls playsinline></video>
+<input id="caption" placeholder="Upar likhnay wali line (marzi hai)">
 
 <button onclick="dhondo()">🔍 Khaas Hissay Dhondo</button>
 <div id="status"></div>
 <div id="list"></div>
 
-<div class="card">
-<b id="clipTime">Clip: koi hissa select nahi</b>
-<input id="caption" placeholder="Upar likhnay wali line likho (marzi hai)">
-<button onclick="preview()">▶️ Clip Dekho</button>
-<button onclick="downloadClip()">⬇️ Clip Download Karo</button>
-<p>Clip utni dair main banegi jitni lambi clip hai. Page band na karna.</p>
-</div>
+<button class="all" id="allBtn" onclick="sariDownload()" disabled>⬇️ Sari Clips Aik Sath Download Karo</button>
+<p>Note: Sari clips ban-nay main time lagay ga. 5 clips hain to takreeban 3 minute. Page band na karna. Browser agar poochay "multiple downloads allow karen?" to <b>Allow</b> dabana, warna sirf pehli clip download hogi.</p>
 
 <script>
-let vid=document.getElementById('vid'), file=null;
-let start=0, dur=30;
+let vid=document.getElementById('vid'), file=null, clips=[], busy=false;
+const DUR=30;
 
 document.getElementById('file').onchange=e=>{
   file=e.target.files[0];
-  if(file){ vid.src=URL.createObjectURL(file); setStatus('Video aa gayi. Ab Khaas Hissay Dhondo dabao.'); }
+  if(file){vid.src=URL.createObjectURL(file);
+    setStatus('Video aa gayi. Ab Khaas Hissay Dhondo dabao.');}
 };
-function setStatus(t){document.getElementById('status').innerHTML='<p>'+t+'</p>';}
+function setStatus(t){document.getElementById('status').innerHTML='<p><b>'+t+'</b></p>';}
 function time(s){s=Math.floor(s);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
 
 async function dhondo(){
@@ -52,74 +53,36 @@ async function dhondo(){
     let buf=await file.arrayBuffer();
     let ctx=new (window.AudioContext||window.webkitAudioContext)();
     let audio=await ctx.decodeAudioData(buf);
-    let data=audio.getChannelData(0), sr=audio.sampleRate;
-    let win=5, scores=[];
-    for(let t=0;t<audio.duration-win;t+=win){
-      let sum=0,peak=0,n=win*sr;
+    let data=audio.getChannelData(0), sr=audio.sampleRate, scores=[];
+    for(let t=0;t<audio.duration-5;t+=5){
+      let sum=0,peak=0,n=5*sr;
       for(let i=0;i<n;i+=50){let v=Math.abs(data[Math.floor(t*sr)+i]||0);sum+=v;if(v>peak)peak=v;}
       scores.push({t:t,score:sum/(n/50)*70+peak*30});
     }
     scores.sort((a,b)=>b.score-a.score);
-    let top=[],used=[];
+    clips=[];let used=[];
     for(let s of scores){
       if(used.some(u=>Math.abs(u-s.t)<40))continue;
-      top.push(s);used.push(s.t);
-      if(top.length>=5)break;
+      clips.push(s.t);used.push(s.t);
+      if(clips.length>=5)break;
     }
-    top.sort((a,b)=>b.score-a.score);
-    let max=top[0].score;
-    document.getElementById('list').innerHTML=top.map((s,i)=>{
-      let num=Math.round(55+(s.score/max)*35);
-      return `<div class="card" onclick="chuno(${s.t})">
-        <span class="score">${num}</span>
-        <b>${i+1}. ${time(s.t)} se shuru</b><br>
-        ${time(s.t)} - ${time(s.t+30)}<br>
-        <span style="color:#22c55e">▶ Dabao, ye hissa chal jaye ga</span></div>`;
-    }).join('');
-    setStatus('5 khaas hissay mil gaye. Jo pasand aaye usay dabao.');
+    let max=scores[0].score;
+    document.getElementById('list').innerHTML=clips.map((t,i)=>`
+      <div class="card" id="card${i}">
+        <b>${i+1}. ${time(t)} se ${time(t+DUR)} tak</b><br>
+        <button onclick="dekho(${t})">▶️ Ye Hissa Dekho</button>
+        <button class="save" onclick="aikSave(${i})">💾 Ye Clip Save Karo</button>
+        <div id="link${i}"></div>
+      </div>`).join('');
+    document.getElementById('allBtn').disabled=false;
+    setStatus(clips.length+' khaas hissay mil gaye. Har clip pr Save ka button hai.');
   }catch(e){
-    setStatus('Is video ki awaz check nahi hui. Video chala kar jahan clip chahiye wahan roko, phir neechay wala button dabao.');
-    document.getElementById('list').innerHTML=
-    `<div class="card" onclick="chuno(vid.currentTime)"><b>Jahan video ruki hai wahan se clip banao</b></div>`;
+    setStatus('Is video ki awaz check nahi hui. Video chala kar jahan clip chahiye wahan roko.');
+    clips=[vid.currentTime];
+    document.getElementById('list').innerHTML=`
+      <div class="card"><b>Jahan video ruki hai wahan se clip</b>
+      <button class="save" onclick="aikSave(0)">💾 Ye Clip Save Karo</button>
+      <div id="link0"></div></div>`;
+    document.getElementById('allBtn').disabled=false;
   }
 }
-
-function chuno(t){
-  start=t; vid.currentTime=t; vid.play();
-  document.getElementById('clipTime').innerText='Clip: '+time(start)+' se '+time(start+dur)+' tak';
-  window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});
-}
-function preview(){vid.currentTime=start;vid.play();
-  setTimeout(()=>vid.pause(),dur*1000);}
-
-function downloadClip(){
-  let c=document.createElement('canvas');c.width=720;c.height=1280;
-  let x=c.getContext('2d');
-  let stream=c.captureStream(30);
-  try{
-    let vs=vid.captureStream();
-    vs.getAudioTracks().forEach(t=>stream.addTrack(t));
-  }catch(e){}
-  let rec=new MediaRecorder(stream,{mimeType:'video/webm'});
-  let chunks=[];rec.ondataavailable=e=>chunks.push(e.data);
-  rec.onstop=()=>{
-    let a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));
-    a.download='fazli-clip.webm';a.click();
-    setStatus('Clip download ho gayi. Gallery / Downloads main dekho.');
-  };
-  vid.currentTime=start;vid.play();rec.start();
-  setStatus('Clip ban rahi hai... '+dur+' second wait karo');
-  let cap=document.getElementById('caption').value;
-  let draw=setInterval(()=>{
-    x.fillStyle='#000';x.fillRect(0,0,720,1280);
-    let w=720,h=720*vid.videoHeight/vid.videoWidth;
-    x.drawImage(vid,0,(1280-h)/2,w,h);
-    if(cap){x.fillStyle='#ffd400';x.font='bold 44px Arial';x.textAlign='center';
-      x.fillText(cap,360,120);}
-  },33);
-  setTimeout(()=>{clearInterval(draw);rec.stop();vid.pause();},dur*1000);
-}
-</script>
-</body>
-</html>
