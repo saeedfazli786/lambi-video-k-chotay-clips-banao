@@ -11,16 +11,20 @@ h1{color:#ffd400}
 button{background:#22c55e;border:0;padding:16px;width:100%;font-size:18px;font-weight:bold;border-radius:12px;margin:8px 0}
 .save{background:#ffd400}
 .all{background:#ff7a00;color:#fff;font-size:20px}
+.gallery{background:#ffd400;font-size:22px;padding:22px}
 .card{background:#162016;border:2px solid #334;border-radius:14px;padding:14px;margin:10px 0}
 video{width:100%;background:#000;border-radius:12px}
 input{width:100%;padding:14px;font-size:17px;border-radius:10px;border:0;margin:8px 0;box-sizing:border-box}
 a.dl{display:block;background:#fff;color:#000;text-align:center;padding:14px;border-radius:12px;font-weight:bold;text-decoration:none;margin:8px 0}
+.hal{font-size:18px;font-weight:bold;margin:8px 0}
 </style>
 </head>
 <body>
 <h1>Fazli AI Clipping Tool</h1>
-<p>1. Video chuno, 5 hisay khud ban jayen gay. 2. Har hissa alag Save karo, ya sari aik sath download karo.</p>
-<input type="file" id="file" accept="video/*">
+<p>1. Gallery se video chuno, 5 hisay khud ban jayen gay. 2. Har hissa alag Save karo, ya sari aik sath download karo.</p>
+<input type="file" id="file" accept="video/*" style="display:none">
+<button class="gallery" onclick="document.getElementById('file').click()">Gallery Se Video Chuno</button>
+<div id="fileName"></div>
 <video id="vid" controls playsinline preload="auto"></video>
 <button onclick="playRoko()">Video Chalao / Roko</button>
 <input id="caption" placeholder="Upar likhnay wali line (marzi hai)">
@@ -30,31 +34,37 @@ a.dl{display:block;background:#fff;color:#000;text-align:center;padding:14px;bor
 <button class="all" onclick="sariDownload()">Sari Clips Aik Sath Download Karo</button>
 <p>Browser poochay to Allow dabana. Jo clip khud download na ho, us k safed button ko dabana.</p>
 <script>
-let vid=document.getElementById('vid'),file=null,clips=[],busy=false;
+let vid=document.getElementById('vid'),file=null,clips=[],busy=false,done=[0,0,0,0,0];
 const DUR=30;
 document.getElementById('file').onchange=function(e){
 file=e.target.files[0];if(!file)return;
+document.getElementById('fileName').innerHTML='<p><b>Video: '+file.name+'</b></p>';
 vid.src=URL.createObjectURL(file);vid.load();
 setStatus('Video load ho rahi hai...');
 vid.onloadedmetadata=function(){
 setStatus('Video aa gayi, kul time '+time(vid.duration)+' hai. Nechay 5 hisay ban gaye hain.');
 let h=vid.duration/5;
 clips=[0,1,2,3,4].map(function(i){return Math.floor(i*h);});
-hisayDikhao();
+done=[0,0,0,0,0];hisayDikhao();
 };
 vid.onerror=function(){setStatus('Ye video is browser main nahi chal rahi. Doosri MP4 try karo.');};
 };
 function playRoko(){
-if(!file){alert('Pehle video chuno');return;}
+if(!file){alert('Pehle gallery se video chuno');return;}
 vid.muted=false;vid.volume=1;
 if(vid.paused)vid.play();else vid.pause();
 }
 function setStatus(t){document.getElementById('status').innerHTML='<p><b>'+t+'</b></p>';}
 function time(s){s=Math.floor(s||0);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
+function ginti(){
+let ho=done.filter(function(x){return x==1;}).length;
+return clips.length+' main sy '+ho+' ho gayin, '+(clips.length-ho)+' baqi hain.';
+}
 function hisayDikhao(){
 let html='';
 clips.forEach(function(t,i){
 html+='<div class="card"><b>Hissa '+(i+1)+': '+time(t)+' se '+time(t+DUR)+' tak</b>';
+html+='<div class="hal" id="hal'+i+'">Abhi nahi bani</div>';
 html+='<button onclick="dekho('+t+')">Ye Hissa Dekho</button>';
 html+='<button class="save" onclick="aikSave('+i+')">Hissa '+(i+1)+' Alag Save Karo</button>';
 html+='<div id="link'+i+'"></div></div>';
@@ -62,7 +72,7 @@ html+='<div id="link'+i+'"></div></div>';
 document.getElementById('list').innerHTML=html;
 }
 async function dhondo(){
-if(!file){alert('Pehle video chuno');return;}
+if(!file){alert('Pehle gallery se video chuno');return;}
 setStatus('Awaz check ho rahi hai, wait karo...');
 try{
 let buf=await file.arrayBuffer();
@@ -81,68 +91,81 @@ if(used.some(function(u){return Math.abs(u-s.t)<40;}))continue;
 clips.push(s.t);used.push(s.t);
 if(clips.length>=5)break;
 }
-hisayDikhao();
+done=[0,0,0,0,0];hisayDikhao();
 setStatus('Khaas hissay mil gaye hain.');
 }catch(e){
 setStatus('Awaz check nahi hui. Nechay walay 5 hisay waisay hi Save kar saktay ho.');
 }
 }
 function dekho(t){vid.muted=false;vid.volume=1;vid.currentTime=t;vid.play();}
-function clipBanao(start){
+function clipBanao(start,i){
 return new Promise(function(resolve){
 let c=document.createElement('canvas');c.width=720;c.height=1280;
 let x=c.getContext('2d');
 let stream=c.captureStream(30);
 try{vid.captureStream().getAudioTracks().forEach(function(t){stream.addTrack(t);});}catch(e){}
 let rec=new MediaRecorder(stream,{mimeType:'video/webm'});
-let chunks=[];rec.ondataavailable=function(e){chunks.push(e.data);};
+let chunks=[],khatam=false,shuru=Date.now();
+rec.ondataavailable=function(e){chunks.push(e.data);};
 rec.onstop=function(){resolve(new Blob(chunks,{type:'video/webm'}));};
-let cap=document.getElementById('caption').value,chalao=true;
+let cap=document.getElementById('caption').value;
 function draw(){
-if(!chalao)return;
+if(khatam)return;
 x.fillStyle='#000';x.fillRect(0,0,720,1280);
 let h=720*vid.videoHeight/vid.videoWidth;
 x.drawImage(vid,0,(1280-h)/2,720,h);
 if(cap){x.fillStyle='#ffd400';x.font='bold 44px Arial';x.textAlign='center';x.fillText(cap,360,120);}
 requestAnimationFrame(draw);
 }
-vid.muted=false;vid.volume=1;vid.currentTime=start;
-vid.onplay=function(){rec.start();draw();};
-vid.ontimeupdate=function(){
-if(vid.currentTime>=start+DUR){
-chalao=false;vid.pause();rec.stop();
-vid.ontimeupdate=null;vid.onplay=null;
+function roko(){
+if(khatam)return;khatam=true;
+clearInterval(ghari);vid.pause();
+try{rec.stop();}catch(e){resolve(null);}
 }
+let ghari=setInterval(function(){
+let guzra=Math.floor((Date.now()-shuru)/1000);
+let hal=document.getElementById('hal'+i);
+if(hal)hal.innerText='Ban rahi hai... '+Math.min(guzra,DUR)+' / '+DUR+' second';
+if(guzra>=DUR+15)roko();
+},1000);
+vid.muted=false;vid.volume=1;
+vid.onseeked=function(){
+vid.onseeked=null;
+vid.play().then(function(){rec.start();draw();}).catch(function(){roko();});
 };
-vid.play();
+vid.ontimeupdate=function(){
+if(vid.currentTime>=start+DUR){vid.ontimeupdate=null;roko();}
+};
+vid.currentTime=start;
 });
 }
 async function aikSave(i){
-if(busy){alert('Aik clip ban rahi hai, pehle usay honay do');return;}
-if(!clips.length){alert('Pehle video chuno');return;}
+if(busy){alert('Aik clip ban rahi hai, pehle usay honay do. '+ginti());return;}
+if(!clips.length){alert('Pehle gallery se video chuno');return;}
 busy=true;
-setStatus('Hissa '+(i+1)+' ban raha hai, '+DUR+' second wait karo...');
-let blob=await clipBanao(clips[i]);
+setStatus('Hissa '+(i+1)+' ban raha hai. '+ginti());
+let blob=await clipBanao(clips[i],i);
+busy=false;
+if(!blob||blob.size<1000){
+document.getElementById('hal'+i).innerText='Atak gayi, dobara Save dabao.';
+setStatus('Hissa '+(i+1)+' atak gaya. '+ginti());return;
+}
+done[i]=1;
+document.getElementById('hal'+i).innerText='Ho gayi, download ho rahi hai.';
 let url=URL.createObjectURL(blob);
 document.getElementById('link'+i).innerHTML='<a class="dl" href="'+url+'" download="fazli-clip-'+(i+1)+'.webm">Hissa '+(i+1)+' Download Karo</a>';
 let a=document.createElement('a');a.href=url;a.download='fazli-clip-'+(i+1)+'.webm';a.click();
-setStatus('Hissa '+(i+1)+' tayyar hai.');
-busy=false;
+setStatus('Hissa '+(i+1)+' tayyar hai. '+ginti());
 }
 async function sariDownload(){
-if(busy){alert('Pehle wali clip honay do');return;}
-if(!clips.length){alert('Pehle video chuno');return;}
-busy=true;
+if(busy){alert('Pehle wali clip honay do. '+ginti());return;}
+if(!clips.length){alert('Pehle gallery se video chuno');return;}
 for(let i=0;i<clips.length;i++){
-setStatus('Sari clips: '+(i+1)+' / '+clips.length+' ban rahi hai, page band na karna...');
-let blob=await clipBanao(clips[i]);
-let url=URL.createObjectURL(blob);
-document.getElementById('link'+i).innerHTML='<a class="dl" href="'+url+'" download="fazli-clip-'+(i+1)+'.webm">Hissa '+(i+1)+' Download Karo</a>';
-let a=document.createElement('a');a.href=url;a.download='fazli-clip-'+(i+1)+'.webm';a.click();
+if(done[i]==1)continue;
+await aikSave(i);
 await new Promise(function(r){setTimeout(r,1500);});
 }
-setStatus('Ho gaya dost! '+clips.length+' clips ban gayin.');
-busy=false;
+setStatus('Sari koshish ho gayi. '+ginti());
 }
 </script>
 </body>
