@@ -3,86 +3,147 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fazli AI Clipping Tool - Long Video Se Shorts & Reels Banao Free</title>
-<meta name="description" content="Fazli AI Clipping Tool se lambi video ke khaas hissay dhondo aur Shorts, Reels, TikTok clip banao. No login, no watermark, bilkul free.">
+<title>Fazli AI Clipping Tool</title>
+<meta name="description" content="Lambi video se Shorts, Reels aur TikTok clip banao. No login, no watermark, bilkul free.">
 <style>
 body{font-family:Arial;background:#0b120c;color:#fff;margin:0;padding:16px}
-h1{color:#ffd400;font-size:24px}
-button{background:#22c55e;color:#000;border:0;padding:16px;width:100%;font-size:18px;font-weight:bold;border-radius:12px;margin:8px 0}
-button:disabled{background:#555;color:#ccc}
+h1{color:#ffd400}
+button{background:#22c55e;border:0;padding:16px;width:100%;font-size:18px;font-weight:bold;border-radius:12px;margin:8px 0}
 .save{background:#ffd400}
-.all{background:#ff7a00;color:#fff;font-size:20px;padding:20px}
+.all{background:#ff7a00;color:#fff;font-size:20px}
 .card{background:#162016;border:2px solid #334;border-radius:14px;padding:14px;margin:10px 0}
-video{width:100%;max-height:55vh;background:#000;border-radius:12px}
+video{width:100%;background:#000;border-radius:12px}
 input{width:100%;padding:14px;font-size:17px;border-radius:10px;border:0;margin:8px 0;box-sizing:border-box}
-.score{color:#ffd400;font-size:28px;font-weight:bold;float:right}
 a.dl{display:block;background:#fff;color:#000;text-align:center;padding:14px;border-radius:12px;font-weight:bold;text-decoration:none;margin:8px 0}
 </style>
 </head>
 <body>
-<h1>✂️ Fazli AI Clipping Tool</h1>
-<p>1. Video chuno &nbsp; 2. Khaas hissay dhondo &nbsp; 3. Har clip Save karo, ya sari aik sath download karo</p>
-
+<h1>Fazli AI Clipping Tool</h1>
+<p>1. Video chuno, 5 hisay khud ban jayen gay. 2. Har hissa alag Save karo, ya sari aik sath download karo.</p>
 <input type="file" id="file" accept="video/*">
-<video id="vid" controls playsinline></video>
+<video id="vid" controls playsinline preload="auto"></video>
+<button onclick="playRoko()">Video Chalao / Roko</button>
 <input id="caption" placeholder="Upar likhnay wali line (marzi hai)">
-
-<button onclick="dhondo()">🔍 Khaas Hissay Dhondo</button>
+<button onclick="dhondo()">Khaas Hissay Dhondo (marzi hai)</button>
 <div id="status"></div>
 <div id="list"></div>
-
-<button class="all" id="allBtn" onclick="sariDownload()" disabled>⬇️ Sari Clips Aik Sath Download Karo</button>
-<p>Note: Sari clips ban-nay main time lagay ga. 5 clips hain to takreeban 3 minute. Page band na karna. Browser agar poochay "multiple downloads allow karen?" to <b>Allow</b> dabana, warna sirf pehli clip download hogi.</p>
-
+<button class="all" onclick="sariDownload()">Sari Clips Aik Sath Download Karo</button>
+<p>Browser poochay to Allow dabana. Jo clip khud download na ho, us k safed button ko dabana.</p>
 <script>
-let vid=document.getElementById('vid'), file=null, clips=[], busy=false;
+let vid=document.getElementById('vid'),file=null,clips=[],busy=false;
 const DUR=30;
-
-document.getElementById('file').onchange=e=>{
-  file=e.target.files[0];
-  if(file){vid.src=URL.createObjectURL(file);
-    setStatus('Video aa gayi. Ab Khaas Hissay Dhondo dabao.');}
+document.getElementById('file').onchange=function(e){
+file=e.target.files[0];if(!file)return;
+vid.src=URL.createObjectURL(file);vid.load();
+setStatus('Video load ho rahi hai...');
+vid.onloadedmetadata=function(){
+setStatus('Video aa gayi, kul time '+time(vid.duration)+' hai. Nechay 5 hisay ban gaye hain.');
+let h=vid.duration/5;
+clips=[0,1,2,3,4].map(function(i){return Math.floor(i*h);});
+hisayDikhao();
 };
-function setStatus(t){document.getElementById('status').innerHTML='<p><b>'+t+'</b></p>';}
-function time(s){s=Math.floor(s);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
-
-async function dhondo(){
-  if(!file){alert('Pehle video chuno');return;}
-  setStatus('Awaz check ho rahi hai, wait karo...');
-  try{
-    let buf=await file.arrayBuffer();
-    let ctx=new (window.AudioContext||window.webkitAudioContext)();
-    let audio=await ctx.decodeAudioData(buf);
-    let data=audio.getChannelData(0), sr=audio.sampleRate, scores=[];
-    for(let t=0;t<audio.duration-5;t+=5){
-      let sum=0,peak=0,n=5*sr;
-      for(let i=0;i<n;i+=50){let v=Math.abs(data[Math.floor(t*sr)+i]||0);sum+=v;if(v>peak)peak=v;}
-      scores.push({t:t,score:sum/(n/50)*70+peak*30});
-    }
-    scores.sort((a,b)=>b.score-a.score);
-    clips=[];let used=[];
-    for(let s of scores){
-      if(used.some(u=>Math.abs(u-s.t)<40))continue;
-      clips.push(s.t);used.push(s.t);
-      if(clips.length>=5)break;
-    }
-    let max=scores[0].score;
-    document.getElementById('list').innerHTML=clips.map((t,i)=>`
-      <div class="card" id="card${i}">
-        <b>${i+1}. ${time(t)} se ${time(t+DUR)} tak</b><br>
-        <button onclick="dekho(${t})">▶️ Ye Hissa Dekho</button>
-        <button class="save" onclick="aikSave(${i})">💾 Ye Clip Save Karo</button>
-        <div id="link${i}"></div>
-      </div>`).join('');
-    document.getElementById('allBtn').disabled=false;
-    setStatus(clips.length+' khaas hissay mil gaye. Har clip pr Save ka button hai.');
-  }catch(e){
-    setStatus('Is video ki awaz check nahi hui. Video chala kar jahan clip chahiye wahan roko.');
-    clips=[vid.currentTime];
-    document.getElementById('list').innerHTML=`
-      <div class="card"><b>Jahan video ruki hai wahan se clip</b>
-      <button class="save" onclick="aikSave(0)">💾 Ye Clip Save Karo</button>
-      <div id="link0"></div></div>`;
-    document.getElementById('allBtn').disabled=false;
-  }
+vid.onerror=function(){setStatus('Ye video is browser main nahi chal rahi. Doosri MP4 try karo.');};
+};
+function playRoko(){
+if(!file){alert('Pehle video chuno');return;}
+vid.muted=false;vid.volume=1;
+if(vid.paused)vid.play();else vid.pause();
 }
+function setStatus(t){document.getElementById('status').innerHTML='<p><b>'+t+'</b></p>';}
+function time(s){s=Math.floor(s||0);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
+function hisayDikhao(){
+let html='';
+clips.forEach(function(t,i){
+html+='<div class="card"><b>Hissa '+(i+1)+': '+time(t)+' se '+time(t+DUR)+' tak</b>';
+html+='<button onclick="dekho('+t+')">Ye Hissa Dekho</button>';
+html+='<button class="save" onclick="aikSave('+i+')">Hissa '+(i+1)+' Alag Save Karo</button>';
+html+='<div id="link'+i+'"></div></div>';
+});
+document.getElementById('list').innerHTML=html;
+}
+async function dhondo(){
+if(!file){alert('Pehle video chuno');return;}
+setStatus('Awaz check ho rahi hai, wait karo...');
+try{
+let buf=await file.arrayBuffer();
+let ctx=new (window.AudioContext||window.webkitAudioContext)();
+let audio=await ctx.decodeAudioData(buf);
+let data=audio.getChannelData(0),sr=audio.sampleRate,scores=[];
+for(let t=0;t<audio.duration-5;t+=5){
+let sum=0,peak=0,n=5*sr;
+for(let i=0;i<n;i+=50){let v=Math.abs(data[Math.floor(t*sr)+i]||0);sum+=v;if(v>peak)peak=v;}
+scores.push({t:t,score:sum/(n/50)*70+peak*30});
+}
+scores.sort(function(a,b){return b.score-a.score;});
+clips=[];let used=[];
+for(let s of scores){
+if(used.some(function(u){return Math.abs(u-s.t)<40;}))continue;
+clips.push(s.t);used.push(s.t);
+if(clips.length>=5)break;
+}
+hisayDikhao();
+setStatus('Khaas hissay mil gaye hain.');
+}catch(e){
+setStatus('Awaz check nahi hui. Nechay walay 5 hisay waisay hi Save kar saktay ho.');
+}
+}
+function dekho(t){vid.muted=false;vid.volume=1;vid.currentTime=t;vid.play();}
+function clipBanao(start){
+return new Promise(function(resolve){
+let c=document.createElement('canvas');c.width=720;c.height=1280;
+let x=c.getContext('2d');
+let stream=c.captureStream(30);
+try{vid.captureStream().getAudioTracks().forEach(function(t){stream.addTrack(t);});}catch(e){}
+let rec=new MediaRecorder(stream,{mimeType:'video/webm'});
+let chunks=[];rec.ondataavailable=function(e){chunks.push(e.data);};
+rec.onstop=function(){resolve(new Blob(chunks,{type:'video/webm'}));};
+let cap=document.getElementById('caption').value,chalao=true;
+function draw(){
+if(!chalao)return;
+x.fillStyle='#000';x.fillRect(0,0,720,1280);
+let h=720*vid.videoHeight/vid.videoWidth;
+x.drawImage(vid,0,(1280-h)/2,720,h);
+if(cap){x.fillStyle='#ffd400';x.font='bold 44px Arial';x.textAlign='center';x.fillText(cap,360,120);}
+requestAnimationFrame(draw);
+}
+vid.muted=false;vid.volume=1;vid.currentTime=start;
+vid.onplay=function(){rec.start();draw();};
+vid.ontimeupdate=function(){
+if(vid.currentTime>=start+DUR){
+chalao=false;vid.pause();rec.stop();
+vid.ontimeupdate=null;vid.onplay=null;
+}
+};
+vid.play();
+});
+}
+async function aikSave(i){
+if(busy){alert('Aik clip ban rahi hai, pehle usay honay do');return;}
+if(!clips.length){alert('Pehle video chuno');return;}
+busy=true;
+setStatus('Hissa '+(i+1)+' ban raha hai, '+DUR+' second wait karo...');
+let blob=await clipBanao(clips[i]);
+let url=URL.createObjectURL(blob);
+document.getElementById('link'+i).innerHTML='<a class="dl" href="'+url+'" download="fazli-clip-'+(i+1)+'.webm">Hissa '+(i+1)+' Download Karo</a>';
+let a=document.createElement('a');a.href=url;a.download='fazli-clip-'+(i+1)+'.webm';a.click();
+setStatus('Hissa '+(i+1)+' tayyar hai.');
+busy=false;
+}
+async function sariDownload(){
+if(busy){alert('Pehle wali clip honay do');return;}
+if(!clips.length){alert('Pehle video chuno');return;}
+busy=true;
+for(let i=0;i<clips.length;i++){
+setStatus('Sari clips: '+(i+1)+' / '+clips.length+' ban rahi hai, page band na karna...');
+let blob=await clipBanao(clips[i]);
+let url=URL.createObjectURL(blob);
+document.getElementById('link'+i).innerHTML='<a class="dl" href="'+url+'" download="fazli-clip-'+(i+1)+'.webm">Hissa '+(i+1)+' Download Karo</a>';
+let a=document.createElement('a');a.href=url;a.download='fazli-clip-'+(i+1)+'.webm';a.click();
+await new Promise(function(r){setTimeout(r,1500);});
+}
+setStatus('Ho gaya dost! '+clips.length+' clips ban gayin.');
+busy=false;
+}
+</script>
+</body>
+</html>
